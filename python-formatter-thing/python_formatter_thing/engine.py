@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -38,11 +39,14 @@ DEFAULT_EXCLUDE_DIRS = {
 def _iter_files(paths: Iterable[Path], exts: tuple[str, ...]) -> Iterable[Path]:
     for p in paths:
         if p.is_dir():
-            for fp in p.rglob("*"):
-                if fp.is_file() and fp.suffix in exts:
-                    if any(part in DEFAULT_EXCLUDE_DIRS for part in fp.parts):
-                        continue
-                    yield fp
+            for root, dirs, files in os.walk(p):
+                # Prune excluded directories so large trees like node_modules or
+                # virtualenvs are never traversed.
+                dirs[:] = [d for d in dirs if d not in DEFAULT_EXCLUDE_DIRS]
+                for name in files:
+                    fp = Path(root) / name
+                    if fp.suffix in exts:
+                        yield fp
         else:
             if p.is_file():
                 yield p
