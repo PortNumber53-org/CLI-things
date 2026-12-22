@@ -11,7 +11,7 @@ def HOST_SSH_PORTS = [
   'zenbook': '22070',
 ]
 
-def HOST_SSH_USERS = ['book14': 'mauricio']
+def HOST_SSH_USERS = ['book14': 'grimlock']
 
 pipeline {
   agent any
@@ -141,12 +141,21 @@ pipeline {
             def port = HOST_SSH_PORTS[host] ?: '22'
             def user = HOST_SSH_USERS.get(host, 'grimlock')
             def archBinary = (host in ['book14', 'book16'] ? 'dbtool-arm64' : 'dbtool')
+            if (host == 'book14') {
+              sh """
+                set -euo pipefail
+                ssh -p ${port} ${user}@${host} "mkdir -p ~/.local/bin"
+                scp -P ${port} -p bin/${archBinary} ${user}@${host}:~/.local/bin/dbtool
+                ssh -p ${port} ${user}@${host} "chmod +x ~/.local/bin/dbtool"
+              """
+            } else {
               sh """
                 set -euo pipefail
                 ssh -p ${port} ${user}@${host} "sudo mkdir -p /usr/local/bin"
                 scp -P ${port} -p bin/${archBinary} ${user}@${host}:/tmp/dbtool
                 ssh -p ${port} ${user}@${host} "sudo mv /tmp/dbtool /usr/local/bin/dbtool && sudo chmod +x /usr/local/bin/dbtool"
               """
+            }
           }
           sh """
             set -euo pipefail
@@ -191,12 +200,21 @@ pipeline {
             def port = HOST_SSH_PORTS[host] ?: '22'
             def user = HOST_SSH_USERS.get(host, 'grimlock')
             def archBinary = (host in ['book14', 'book16'] ? 'env-anonymizer-arm64' : 'env-anonymizer')
-            sh """
-              set -euo pipefail
-              ssh -p ${port} ${user}@${host} "sudo mkdir -p /usr/local/bin"
-              scp -P ${port} -p bin/${archBinary} ${user}@${host}:/tmp/env-anonymizer
-              ssh -p ${port} ${user}@${host} "sudo mv /tmp/env-anonymizer /usr/local/bin/env-anonymizer && sudo chmod +x /usr/local/bin/env-anonymizer"
-            """
+            if (host == 'book14') {
+              sh """
+                set -euo pipefail
+                ssh -p ${port} ${user}@${host} "mkdir -p ~/.local/bin"
+                scp -P ${port} -p bin/${archBinary} ${user}@${host}:~/.local/bin/env-anonymizer
+                ssh -p ${port} ${user}@${host} "chmod +x ~/.local/bin/env-anonymizer"
+              """
+            } else {
+              sh """
+                set -euo pipefail
+                ssh -p ${port} ${user}@${host} "sudo mkdir -p /usr/local/bin"
+                scp -P ${port} -p bin/${archBinary} ${user}@${host}:/tmp/env-anonymizer
+                ssh -p ${port} ${user}@${host} "sudo mv /tmp/env-anonymizer /usr/local/bin/env-anonymizer && sudo chmod +x /usr/local/bin/env-anonymizer"
+              """
+            }
           }
         }
       }
