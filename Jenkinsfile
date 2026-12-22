@@ -13,6 +13,10 @@ def HOST_SSH_PORTS = [
 
 def HOST_SSH_USERS = ['book14': 'grimlock']
 
+// zenbook's LAN address is not reachable from the Jenkins host; use Tailscale.
+def HOST_SSH_HOSTNAMES = ['zenbook': 'zenbook.tail87917.ts.net']
+def HOST_SSH_OPTIONS = ['zenbook': '-o StrictHostKeyChecking=accept-new']
+
 pipeline {
   agent any
 
@@ -122,11 +126,13 @@ pipeline {
           for (host in cfHosts) {
             def port = HOST_SSH_PORTS[host] ?: '22'
             def user = HOST_SSH_USERS.get(host, 'grimlock')
+            def sshHost = HOST_SSH_HOSTNAMES.get(host, host)
+            def sshOpts = HOST_SSH_OPTIONS.get(host, '')
             sh """
               set -euo pipefail
-              ssh -p ${port} ${user}@${host} "sudo mkdir -p /opt/cli-things/bin"
-              scp -P ${port} -p ${CF_BUILD_OUT} ${user}@${host}:/tmp/cloudflare-backup
-              ssh -p ${port} ${user}@${host} "sudo mv /tmp/cloudflare-backup /opt/cli-things/bin/cloudflare-backup && sudo chmod +x /opt/cli-things/bin/cloudflare-backup"
+              ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mkdir -p /opt/cli-things/bin"
+              scp -P ${port} ${sshOpts} -p ${CF_BUILD_OUT} ${user}@${sshHost}:/tmp/cloudflare-backup
+              ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mv /tmp/cloudflare-backup /opt/cli-things/bin/cloudflare-backup && sudo chmod +x /opt/cli-things/bin/cloudflare-backup"
             """
           }
         }
@@ -140,20 +146,22 @@ pipeline {
           for (host in dbtoolHosts) {
             def port = HOST_SSH_PORTS[host] ?: '22'
             def user = HOST_SSH_USERS.get(host, 'grimlock')
+            def sshHost = HOST_SSH_HOSTNAMES.get(host, host)
+            def sshOpts = HOST_SSH_OPTIONS.get(host, '')
             def archBinary = (host in ['book14', 'book16'] ? 'dbtool-arm64' : 'dbtool')
             if (host == 'book14') {
               sh """
                 set -euo pipefail
-                ssh -p ${port} ${user}@${host} "mkdir -p ~/.local/bin"
-                scp -P ${port} -p bin/${archBinary} ${user}@${host}:~/.local/bin/dbtool
-                ssh -p ${port} ${user}@${host} "chmod +x ~/.local/bin/dbtool"
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "mkdir -p ~/.local/bin"
+                scp -P ${port} ${sshOpts} -p bin/${archBinary} ${user}@${sshHost}:~/.local/bin/dbtool
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "chmod +x ~/.local/bin/dbtool"
               """
             } else {
               sh """
                 set -euo pipefail
-                ssh -p ${port} ${user}@${host} "sudo mkdir -p /usr/local/bin"
-                scp -P ${port} -p bin/${archBinary} ${user}@${host}:/tmp/dbtool
-                ssh -p ${port} ${user}@${host} "sudo mv /tmp/dbtool /usr/local/bin/dbtool && sudo chmod +x /usr/local/bin/dbtool"
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mkdir -p /usr/local/bin"
+                scp -P ${port} ${sshOpts} -p bin/${archBinary} ${user}@${sshHost}:/tmp/dbtool
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mv /tmp/dbtool /usr/local/bin/dbtool && sudo chmod +x /usr/local/bin/dbtool"
               """
             }
           }
@@ -175,14 +183,16 @@ pipeline {
           for (host in internalipHosts) {
             def port = HOST_SSH_PORTS[host] ?: '22'
             def user = HOST_SSH_USERS.get(host, 'grimlock')
+            def sshHost = HOST_SSH_HOSTNAMES.get(host, host)
+            def sshOpts = HOST_SSH_OPTIONS.get(host, '')
             sh """
               set -euo pipefail
-              ssh -p ${port} ${user}@${host} "sudo mkdir -p /opt/cli-things/bin"
-              scp -P ${port} -p ${INTERNALIP_BUILD_OUT} ${user}@${host}:/tmp/internalip
-              ssh -p ${port} ${user}@${host} "sudo mv /tmp/internalip /opt/cli-things/bin/internalip && sudo chmod +x /opt/cli-things/bin/internalip"
+              ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mkdir -p /opt/cli-things/bin"
+              scp -P ${port} ${sshOpts} -p ${INTERNALIP_BUILD_OUT} ${user}@${sshHost}:/tmp/internalip
+              ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mv /tmp/internalip /opt/cli-things/bin/internalip && sudo chmod +x /opt/cli-things/bin/internalip"
               # Install systemd service and timer for internal IP capture
-              scp -P ${port} -p utility/internalip/internalip-capture.service utility/internalip/internalip-capture.timer ${user}@${host}:/tmp/
-              ssh -p ${port} ${user}@${host} "sudo mv /tmp/internalip-capture.service /etc/systemd/system/internalip-capture.service && \
+              scp -P ${port} ${sshOpts} -p utility/internalip/internalip-capture.service utility/internalip/internalip-capture.timer ${user}@${sshHost}:/tmp/
+              ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mv /tmp/internalip-capture.service /etc/systemd/system/internalip-capture.service && \
                                                      sudo mv /tmp/internalip-capture.timer /etc/systemd/system/internalip-capture.timer && \
                                                      sudo systemctl daemon-reload && \
                                                      sudo systemctl enable --now internalip-capture.timer"
@@ -199,20 +209,22 @@ pipeline {
           for (host in envAnonHosts) {
             def port = HOST_SSH_PORTS[host] ?: '22'
             def user = HOST_SSH_USERS.get(host, 'grimlock')
+            def sshHost = HOST_SSH_HOSTNAMES.get(host, host)
+            def sshOpts = HOST_SSH_OPTIONS.get(host, '')
             def archBinary = (host in ['book14', 'book16'] ? 'env-anonymizer-arm64' : 'env-anonymizer')
             if (host == 'book14') {
               sh """
                 set -euo pipefail
-                ssh -p ${port} ${user}@${host} "mkdir -p ~/.local/bin"
-                scp -P ${port} -p bin/${archBinary} ${user}@${host}:~/.local/bin/env-anonymizer
-                ssh -p ${port} ${user}@${host} "chmod +x ~/.local/bin/env-anonymizer"
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "mkdir -p ~/.local/bin"
+                scp -P ${port} ${sshOpts} -p bin/${archBinary} ${user}@${sshHost}:~/.local/bin/env-anonymizer
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "chmod +x ~/.local/bin/env-anonymizer"
               """
             } else {
               sh """
                 set -euo pipefail
-                ssh -p ${port} ${user}@${host} "sudo mkdir -p /usr/local/bin"
-                scp -P ${port} -p bin/${archBinary} ${user}@${host}:/tmp/env-anonymizer
-                ssh -p ${port} ${user}@${host} "sudo mv /tmp/env-anonymizer /usr/local/bin/env-anonymizer && sudo chmod +x /usr/local/bin/env-anonymizer"
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mkdir -p /usr/local/bin"
+                scp -P ${port} ${sshOpts} -p bin/${archBinary} ${user}@${sshHost}:/tmp/env-anonymizer
+                ssh -p ${port} ${sshOpts} ${user}@${sshHost} "sudo mv /tmp/env-anonymizer /usr/local/bin/env-anonymizer && sudo chmod +x /usr/local/bin/env-anonymizer"
               """
             }
           }
